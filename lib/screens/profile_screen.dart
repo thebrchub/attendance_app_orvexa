@@ -4,7 +4,6 @@ import '../services/api_service.dart';
 import '../models/employee.dart';
 import './login_screen.dart';
 import '../styles/app_theme.dart';
-import '../styles/text_styles.dart';
 import '../utils/snackbar_utils.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -293,7 +292,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildDivider() {
+  Widget buildDivider() {
     return Padding(
       padding: EdgeInsets.only(bottom: 16),
       child: Divider(height: 1),

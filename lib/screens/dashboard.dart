@@ -7,7 +7,6 @@ import 'history_screen.dart';
 import 'profile_screen.dart';
 import '../styles/app_theme.dart';
 import '../styles/text_styles.dart';
-import 'package:intl/intl.dart';
 import '../utils/time_utils.dart';
 import '../utils/snackbar_utils.dart';
 
@@ -23,7 +22,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   Employee? _employee;
   AttendanceRecord? _todayAttendance;
-  AttendanceRecord? _previousAttendance; // Track previous state for change detection
+  AttendanceRecord? previousAttendance; // Track previous state for change detection
   bool _loading = false;
   String? _errorMessage;
 
@@ -89,7 +88,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               final previousCheckOut = _todayAttendance?.checkOut;
               
               setState(() {
-                _previousAttendance = _todayAttendance;
+                previousAttendance = _todayAttendance;
                 _todayAttendance = today;
               });
               
@@ -264,7 +263,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
 
             setState(() {
-        _previousAttendance = _todayAttendance;
+        previousAttendance = _todayAttendance;
         _todayAttendance = today;
         _loading = false;
       });
@@ -487,7 +486,7 @@ String _mapErrorToUserMessage(String errorMessage) {
   return errorMessage.isEmpty ? 'An error occurred. Please try again.' : errorMessage;
 }
 
-  String _formatTime(String? iso) {
+  String formatTime(String? iso) {
     if (iso == null || iso.isEmpty) return "-";
     
     try {

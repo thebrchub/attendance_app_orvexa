@@ -496,7 +496,7 @@ class ApiService {
   }
 
   /// Helper: Format DateTime to backend time format (HH:MM:SS.nnnnnnnnn)
-  String _formatTimeToBackend(DateTime time) {
+  String formatTimeToBackend(DateTime time) {
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
     final second = time.second.toString().padLeft(2, '0');

@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 import 'screens/login_screen.dart';
-import 'screens/dashboard.dart';
-import 'screens/history_screen.dart';
-import 'screens/profile_screen.dart';
 import 'styles/app_theme.dart';
 import 'services/api_service.dart';
 

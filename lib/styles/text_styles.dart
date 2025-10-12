@@ -7,6 +7,17 @@ class AppTextStyles {
     color: Colors.black,
   );
 
+  static const TextStyle headlineSmall = TextStyle(
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    color: Colors.black,
+  );
+
+  static const TextStyle bodyLarge = TextStyle(
+    fontSize: 18,
+    color: Colors.black87,
+  );
+
   static const TextStyle bodyMedium = TextStyle(
     fontSize: 16,
     color: Colors.black87,
@@ -17,7 +28,6 @@ class AppTextStyles {
     fontWeight: FontWeight.bold,
     color: Colors.white,
   );
-  
 
   static const TextStyle heading = TextStyle(
     fontSize: 18,
@@ -32,7 +42,6 @@ class AppTextStyles {
   static const TextStyle button = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.bold,
-    color: Colors.white, // 👈 update here
+    color: Colors.white,
   );
-
 }

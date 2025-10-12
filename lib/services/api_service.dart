@@ -76,7 +76,6 @@ class ApiService {
 
   /// Refresh access token using refresh token
   /// Endpoint: POST /v1/emp/refresh
-  /// Refresh access token using refresh token
   Future<Map<String, dynamic>> refreshToken() async {
     if (_refreshToken == null) {
       throw Exception("No refresh token available");
@@ -84,17 +83,23 @@ class ApiService {
 
     final url = Uri.parse('$baseUrl/refresh');
     
+    // Remove "Bearer " prefix if it exists in the stored refresh token
+    String cleanRefreshToken = _refreshToken!;
+    if (cleanRefreshToken.startsWith('Bearer ')) {
+      cleanRefreshToken = cleanRefreshToken.substring(7);
+    }
+    
     print("\n========== REFRESH TOKEN REQUEST ==========");
     print("URL: $url");
-    print("Refresh Token (first 50 chars): ${_refreshToken!.substring(0, 50)}...");
-    print("Full Authorization Header: Bearer ${_refreshToken!.substring(0, 50)}...");
+    print("Refresh Token (first 50 chars): ${cleanRefreshToken.substring(0, 50)}...");
+    print("Full Authorization Header: Bearer ${cleanRefreshToken.substring(0, 50)}...");
     print("==========================================\n");
 
     final res = await http.post(
       url,
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer $_refreshToken",
+        "Authorization": "Bearer $cleanRefreshToken",
       },
       body: jsonEncode({}),
     );
@@ -110,6 +115,7 @@ class ApiService {
       _accessToken = data['accessToken'];
       
       // Update refresh token if backend sends a new one
+      // Store it AS-IS (even if it has "Bearer" prefix)
       if (data.containsKey('refreshToken')) {
         _refreshToken = data['refreshToken'];
         print("✅ New refresh token received and stored");
@@ -206,12 +212,13 @@ class ApiService {
 
   /// Get logged-in employee details
   /// Endpoint: GET /v1/emp
-  Future<Map<String, dynamic>> getEmployeeDetails(String email) async {
-    final url = Uri.parse('$baseUrl?email=$email');
+  /// Note: According to OpenAPI spec, this endpoint doesn't require query parameters
+  /// It uses the authenticated user's token to identify the employee
+  Future<Map<String, dynamic>> getEmployeeDetails() async {
+    final url = Uri.parse(baseUrl);
     
     print("\n========== GET EMPLOYEE REQUEST ==========");
     print("URL: $url");
-    print("Email param: $email");
     print("Has token: ${_accessToken != null}");
     print("=========================================\n");
     
@@ -257,53 +264,59 @@ class ApiService {
   // ATTENDANCE METHODS
   // -------------------------------------------------
 
-  /// Get attendance records
+  /// Get attendance records for logged-in employee
   /// Endpoint: GET /v1/emp/attendence
-  Future<dynamic> getAttendance(String employeeEmail) async {
-    final url = Uri.parse('$baseUrl/attendence?email=$employeeEmail');
+  /// Note: According to OpenAPI spec, this returns the authenticated employee's attendance
+  /// Returns a single Attendance object, not an array
+  Future<Map<String, dynamic>?> getAttendance() async {
+    final url = Uri.parse('$baseUrl/attendence');
     
-    final res = await _makeAuthenticatedRequest(() => http.get(
-      url,
-      headers: {
-        "Content-Type": "application/json",
-        if (_accessToken != null) "Authorization": "Bearer $_accessToken",
-      },
-    ));
+    print("\n========== GET ATTENDANCE REQUEST ==========");
+    print("URL: $url");
+    print("Has token: ${_accessToken != null}");
+    print("===========================================\n");
+    
+    try {
+      final res = await _makeAuthenticatedRequest(() => http.get(
+        url,
+        headers: {
+          "Content-Type": "application/json",
+          if (_accessToken != null) "Authorization": "Bearer $_accessToken",
+        },
+      ));
 
-    if (res.statusCode == 200) {
-      return jsonDecode(res.body);
-    } else if (res.statusCode == 404) {
+      print("\n========== GET ATTENDANCE RESPONSE ==========");
+      print("Status: ${res.statusCode}");
+      print("Body: ${res.body}");
+      print("============================================\n");
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        return data is Map ? Map<String, dynamic>.from(data) : null;
+      } else if (res.statusCode == 404) {
+        return null;
+      } else {
+        throw Exception("Failed to fetch attendance: ${res.body}");
+      }
+    } catch (e) {
+      print("Get attendance error: $e");
       return null;
-    } else {
-      throw Exception("Failed to fetch attendance: ${res.body}");
     }
   }
 
-  /// Get Today's Attendance for employee
-  Future<Map<String, dynamic>?> getTodayAttendance(String employeeEmail) async {
+  /// Get Today's Attendance for logged-in employee
+  Future<Map<String, dynamic>?> getTodayAttendance() async {
     try {
-      final data = await getAttendance(employeeEmail);
+      final data = await getAttendance();
       
       if (data == null) return null;
       
       final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
       
-      // If it's a list, find today's record
-      if (data is List) {
-        for (var record in data) {
-          if (record['details']?['attendanceDate'] == today) {
-            return Map<String, dynamic>.from(record);
-          }
-        }
-        return null;
-      }
-      
-      // If it's a single record, check if it's today
-      if (data is Map) {
-        final attendanceDate = data['details']?['attendanceDate'];
-        if (attendanceDate == today) {
-          return Map<String, dynamic>.from(data);
-        }
+      // Check if the attendance record is for today
+      final attendanceDate = data['details']?['attendanceDate'];
+      if (attendanceDate == today) {
+        return data;
       }
       
       return null;
@@ -315,26 +328,26 @@ class ApiService {
 
   /// Employee Check-In
   /// Endpoint: POST /v1/emp/checkin
-  Future<Map<String, dynamic>> checkIn({
-    required String employeeEmail,
-    required DateTime attendanceDate,
-  }) async {
+  /// Note: According to OpenAPI spec, the request body should be an Attendance object
+  Future<Map<String, dynamic>> checkIn() async {
     final url = Uri.parse('$baseUrl/checkin');
     
+    // ✅ SIMPLIFIED: Let backend determine the status
+    // Don't send attendanceStatus in the request
     final body = {
       "details": {
-        "employeeEmail": employeeEmail,
-        "attendanceDate": TimeUtils.getCurrentDateForAPI(), // Use UTC
+        "attendanceDate": TimeUtils.getCurrentDateForAPI(),
       },
-      "checkIn": TimeUtils.getCurrentTimeForAPI(), // Use UTC
-      "checkOut": null,
-      "attendanceStatus": "CHECK_IN_APPROVAL_REQUESTED",
-      "otHours": 0.0,
+      "checkIn": TimeUtils.getCurrentTimeForAPI(),
+      // Removed: "attendanceStatus" - let backend decide
+      // Removed: "checkOut" - not needed for check-in
+      // Removed: "otHours" - backend will calculate
     };
 
     print("\n========== CHECK-IN REQUEST ==========");
     print("URL: $url");
     print("Body: ${jsonEncode(body)}");
+    print("Current Time: ${TimeUtils.getCurrentTimeForAPI()}");
     print("======================================\n");
 
     final res = await _makeAuthenticatedRequest(() => http.post(
@@ -352,34 +365,49 @@ class ApiService {
     print("=======================================\n");
 
     if (res.statusCode == 200 || res.statusCode == 201) {
-      return jsonDecode(res.body);
+      final response = jsonDecode(res.body);
+      
+      // Log the status returned by backend
+      final status = response['attendanceStatus'];
+      print("✅ Check-in successful! Status: $status");
+      
+      if (status == 'CHECK_IN_APPROVAL_REQUESTED') {
+        print("⏳ Check-in requires HR approval (possibly late)");
+      } else if (status == 'CHECKED_IN') {
+        print("✅ Check-in auto-approved (on time)");
+      }
+      
+      return response;
     }
     
-    throw Exception("Check-in failed: ${res.body}");
+    // Parse and throw ONLY the clean error message
+    final errorMsg = _parseErrorMessage(res.body, "Check-in failed");
+    print("❌ Check-in failed: '$errorMsg'");
+    throw Exception(errorMsg);
   }
+
 
   /// Employee Check-Out
   /// Endpoint: POST /v1/emp/checkout
-  Future<Map<String, dynamic>> checkOut({
-    required String employeeEmail,
-    required DateTime attendanceDate,
-  }) async {
+  /// Note: According to OpenAPI spec, the request body should be an Attendance object
+  Future<Map<String, dynamic>> checkOut() async {
     final url = Uri.parse('$baseUrl/checkout');
     
+    // ✅ SIMPLIFIED: Let backend determine the status
     final body = {
       "details": {
-        "employeeEmail": employeeEmail,
         "attendanceDate": TimeUtils.getCurrentDateForAPI(),
       },
-      "checkIn": null,
-      "checkOut": TimeUtils.getCurrentTimeForAPI(), // Use UTC
-      "attendanceStatus": "CHECK_OUT_APPROVAL_REQUESTED",
-      "otHours": 0.0,
+      "checkOut": TimeUtils.getCurrentTimeForAPI(),
+      // Removed: "attendanceStatus" - let backend decide
+      // Removed: "checkIn" - backend already has this
+      // Removed: "otHours" - backend will calculate
     };
 
     print("\n========== CHECK-OUT REQUEST ==========");
     print("URL: $url");
     print("Body: ${jsonEncode(body)}");
+    print("Current Time: ${TimeUtils.getCurrentTimeForAPI()}");
     print("=======================================\n");
 
     final res = await _makeAuthenticatedRequest(() => http.post(
@@ -397,28 +425,70 @@ class ApiService {
     print("========================================\n");
 
     if (res.statusCode == 200 || res.statusCode == 201) {
-      return jsonDecode(res.body);
+      final response = jsonDecode(res.body);
+      
+      // Log the status returned by backend
+      final status = response['attendanceStatus'];
+      print("✅ Check-out successful! Status: $status");
+      
+      if (status == 'CHECK_OUT_APPROVAL_REQUESTED') {
+        print("⏳ Check-out requires HR approval");
+      } else if (status == 'CHECKED_OUT') {
+        print("✅ Check-out auto-approved");
+      }
+      
+      return response;
     }
     
-    throw Exception("Check-out failed: ${res.body}");
+    // Parse and throw ONLY the clean error message
+    final errorMsg = _parseErrorMessage(res.body, "Check-out failed");
+    print("❌ Check-out failed: '$errorMsg'");
+    throw Exception(errorMsg);
+  }
+
+  /// Parse error message from backend response
+  /// Extracts the actual error message from the JSON response
+  String _parseErrorMessage(String responseBody, String defaultMessage) {
+    try {
+      final json = jsonDecode(responseBody);
+      
+      // Check for "details" array with error messages (priority 1)
+      if (json['details'] is List && (json['details'] as List).isNotEmpty) {
+        final details = json['details'] as List;
+        final message = details.join(', ');
+        print("📋 Found details array: $message");
+        return message;
+      }
+      
+      // Check for "message" field (priority 2)
+      if (json['message'] != null && json['message'].toString().isNotEmpty) {
+        final message = json['message'].toString();
+        print("📋 Found message field: $message");
+        // Don't return generic "Validation failed" messages, look for details
+        if (message != "Validation failed") {
+          return message;
+        }
+      }
+      
+      // Return default message if we can't parse
+      print("⚠️ Couldn't parse error, using default");
+      return defaultMessage;
+    } catch (e) {
+      print("❌ Error parsing error message: $e");
+      return defaultMessage;
+    }
   }
 
   /// Get Attendance History
-  Future<List<Map<String, dynamic>>> getAttendanceHistory(String employeeEmail) async {
+  /// Note: Since the API returns a single attendance object (current day),
+  /// this method maintains compatibility with existing code by returning a list
+  Future<List<Map<String, dynamic>>> getAttendanceHistory() async {
     try {
-      final data = await getAttendance(employeeEmail);
+      final data = await getAttendance();
       
       if (data == null) return [];
       
-      if (data is List) {
-        return data.map((record) => Map<String, dynamic>.from(record)).toList();
-      }
-      
-      if (data is Map) {
-        return [Map<String, dynamic>.from(data)];
-      }
-      
-      return [];
+      return [data];
     } catch (e) {
       print("Error getting attendance history: $e");
       return [];

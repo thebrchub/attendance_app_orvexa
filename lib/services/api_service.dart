@@ -9,7 +9,7 @@ class ApiService {
   static final ApiService instance = ApiService._private();
 
   final String baseUrl =
-      'https://hrms-app-deploy-production.up.railway.app/v1/emp';
+      'https://hrms.brchub.me/v1/emp';
 
   // Store both access and refresh tokens
   String? _accessToken;
